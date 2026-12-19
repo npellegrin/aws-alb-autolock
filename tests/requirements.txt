@@ -1,0 +1,3 @@
+boto3
+pytest
+moto[elbv2,dynamodb,sns,ec2]

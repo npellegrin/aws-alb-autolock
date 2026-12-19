@@ -1,0 +1,215 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Locks an existing ALB when a new entry appears in a vulnerability RSS feed.
+
+Parameters:
+  AlbArn:
+    Type: String
+    Description: ARN of the ALB to protect (same account, same region)
+    AllowedPattern: ^arn:aws[a-z-]*:elasticloadbalancing:[a-z0-9-]+:\d{12}:loadbalancer/app/[A-Za-z0-9-]+/[0-9a-f]+$
+    ConstraintDescription: Must be the ARN of an Application Load Balancer
+  FeedUrl:
+    Type: String
+    Description: HTTPS URL of the RSS or Atom feed to watch
+    AllowedPattern: ^https://.+$
+  EntryFilter:
+    Type: String
+    Default: ""
+    Description: Optional regex; only matching entries lock. Empty = every new entry.
+  Mode:
+    Type: String
+    Default: ENFORCE
+    AllowedValues: [ENFORCE, DRY_RUN]
+    Description: DRY_RUN sends alerts without touching the ALB
+  AlertEmail:
+    Type: String
+    Description: Address receiving the alerts (subscription must be confirmed by email)
+    AllowedPattern: ^[^@\s]+@[^@\s]+$
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [arm64]
+    CodeUri: src/
+    MemorySize: 256
+    Timeout: 50
+    Environment:
+      Variables:
+        ALB_ARN: !Ref AlbArn
+        FEED_URL: !Ref FeedUrl
+        ENTRY_FILTER: !Ref EntryFilter
+        MODE: !Ref Mode
+        TABLE_NAME: !Ref StateTable
+        TOPIC_ARN: !Ref AlertTopic
+
+Resources:
+  StateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref AlertEmail }
+
+  # --- Polling: can lock, must NOT have elasticloadbalancing:DeleteRule ---
+  PollFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.poll_handler
+      Environment:
+        Variables:
+          UNLOCK_FUNCTION: !Ref UnlockFunction
+      Events:
+        EveryMinute:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: ReadAlb
+              Effect: Allow
+              Action:
+                - elasticloadbalancing:DescribeListeners
+                - elasticloadbalancing:DescribeRules
+                - elasticloadbalancing:DescribeTags
+              Resource: "*"
+            - Sid: CreateLockRule
+              Effect: Allow
+              Action: elasticloadbalancing:CreateRule
+              Resource: !Sub
+                - arn:${AWS::Partition}:elasticloadbalancing:${AWS::Region}:${AWS::AccountId}:listener/${Alb}/*
+                - Alb: !Select [1, !Split ["loadbalancer/", !Ref AlbArn]]
+            - Sid: TagLockRuleAtCreation
+              Effect: Allow
+              Action: elasticloadbalancing:AddTags
+              Resource: !Sub
+                - arn:${AWS::Partition}:elasticloadbalancing:${AWS::Region}:${AWS::AccountId}:listener-rule/${Alb}/*
+                - Alb: !Select [1, !Split ["loadbalancer/", !Ref AlbArn]]
+              Condition:
+                StringEquals:
+                  elasticloadbalancing:CreateAction: CreateRule
+            - Sid: FreePriorityOne
+              Effect: Allow
+              Action: elasticloadbalancing:SetRulePriorities
+              Resource: !Sub
+                - arn:${AWS::Partition}:elasticloadbalancing:${AWS::Region}:${AWS::AccountId}:listener-rule/${Alb}/*
+                - Alb: !Select [1, !Split ["loadbalancer/", !Ref AlbArn]]
+            - Sid: State
+              Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt StateTable.Arn
+            - Sid: Alert
+              Effect: Allow
+              Action: sns:Publish
+              Resource: !Ref AlertTopic
+
+  PollLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${PollFunction}
+      RetentionInDays: 90
+
+  # --- Unlocking: only when invoked by an authorized human ---
+  UnlockFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.unlock_handler
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: ReadAlb
+              Effect: Allow
+              Action:
+                - elasticloadbalancing:DescribeListeners
+                - elasticloadbalancing:DescribeRules
+                - elasticloadbalancing:DescribeTags
+              Resource: "*"
+            - Sid: DeleteOnlyLockRules
+              Effect: Allow
+              Action: elasticloadbalancing:DeleteRule
+              Resource: !Sub
+                - arn:${AWS::Partition}:elasticloadbalancing:${AWS::Region}:${AWS::AccountId}:listener-rule/${Alb}/*
+                - Alb: !Select [1, !Split ["loadbalancer/", !Ref AlbArn]]
+              Condition:
+                StringEquals:
+                  aws:ResourceTag/rss-alb-lock: locked
+            - Sid: State
+              Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt StateTable.Arn
+            - Sid: Alert
+              Effect: Allow
+              Action: sns:Publish
+              Resource: !Ref AlertTopic
+
+  UnlockLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${UnlockFunction}
+      RetentionInDays: 365
+
+  UnlockOperatorPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Attach to the people allowed to unlock the ALB
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt UnlockFunction.Arn
+          - Effect: Allow
+            Action: cloudformation:DescribeStacks
+            Resource: !Ref AWS::StackId
+
+  # --- Alert when polling stops working (dead feed, errors, no invocation) ---
+  PollBrokenAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: No successful RSS feed read for 5 minutes - the ALB is no longer protected
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      EvaluationPeriods: 5
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+      Metrics:
+        - Id: success
+          Expression: invocations - FILL(errors, 0)
+          Label: Successful reads
+          ReturnData: true
+        - Id: invocations
+          ReturnData: false
+          MetricStat:
+            Stat: Sum
+            Period: 60
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Invocations
+              Dimensions: [{ Name: FunctionName, Value: !Ref PollFunction }]
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Stat: Sum
+            Period: 60
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref PollFunction }]
+
+Outputs:
+  PollFunctionName:
+    Value: !Ref PollFunction
+  UnlockFunctionName:
+    Value: !Ref UnlockFunction
+  UnlockOperatorPolicyArn:
+    Description: IAM policy to attach to the people allowed to unlock
+    Value: !Ref UnlockOperatorPolicy
