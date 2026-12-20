@@ -19,7 +19,7 @@ aws cloudformation describe-stacks --stack-name rss-alb-lock-test \
 The last command prints the values to use in place of `<AlbArn>`, `<AlbUrl>`, `<FeedUrl>` and
 `<FeedBucketName>` below.
 
-Then deploy the main stack as described in the [main README](../../README.md#deployment), with:
+Then deploy the main stack as described in the [main README](../../README.md#from-source), with:
 
 - stack name: `rss-alb-lock-e2e`, to leave any existing deployment untouched;
 - `AlbArn`: `<AlbArn>`;

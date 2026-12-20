@@ -2,6 +2,18 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: Locks an existing ALB when a new entry appears in a vulnerability RSS feed.
 
+Metadata:
+  AWS::ServerlessRepo::Application:
+    Name: aws-alb-autolock
+    Description: Locks an existing ALB when a new entry appears in a vulnerability RSS feed. Only a human can reopen it.
+    Author: Nicolas Pellegrin
+    SpdxLicenseId: Apache-2.0
+    LicenseUrl: LICENSE
+    ReadmeUrl: README.md
+    Labels: [alb, security, vulnerability, cve, rss]
+    HomePageUrl: https://github.com/npellegrin/aws-alb-autolock
+    SourceCodeUrl: https://github.com/npellegrin/aws-alb-autolock
+
 Parameters:
   AlbArn:
     Type: String
@@ -18,9 +30,9 @@ Parameters:
     Description: Optional regex; only matching entries lock. Empty = every new entry.
   Mode:
     Type: String
-    Default: ENFORCE
+    Default: DRY_RUN
     AllowedValues: [ENFORCE, DRY_RUN]
-    Description: DRY_RUN sends alerts without touching the ALB
+    Description: DRY_RUN sends alerts without touching the ALB, ENFORCE locks it
   AlertEmail:
     Type: String
     Description: Address receiving the alerts (subscription must be confirmed by email)
