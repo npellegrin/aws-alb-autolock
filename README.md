@@ -107,3 +107,5 @@ on this function.
 pip install -r tests/requirements.txt
 pytest
 ```
+
+To test on real AWS resources with a fake feed, see [tests/e2e](tests/e2e/README.md).

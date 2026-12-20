@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Fake CVE feed</title>
+    <link>https://example.com/cve</link>
+    <description>Fictitious vulnerabilities for rss-alb-lock tests</description>
+    <item>
+      <title>CVE-2099-0002 - HIGH - ExampleProxy</title>
+      <link>https://example.com/cve/CVE-2099-0002</link>
+      <guid isPermaLink="false">CVE-2099-0002</guid>
+      <pubDate>Fri, 02 Jan 2099 09:00:00 GMT</pubDate>
+      <description>Severity: HIGH (CVSS 7.5). Denial of service through malformed headers.</description>
+    </item>
+    <item>
+      <title>CVE-2099-0001 - CRITICAL - ExampleServer</title>
+      <link>https://example.com/cve/CVE-2099-0001</link>
+      <guid isPermaLink="false">CVE-2099-0001</guid>
+      <pubDate>Thu, 01 Jan 2099 09:00:00 GMT</pubDate>
+      <description>Severity: CRITICAL (CVSS 9.1). Authentication bypass.</description>
+    </item>
+  </channel>
+</rss>
