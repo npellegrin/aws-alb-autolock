@@ -57,9 +57,9 @@ Resources:
         AlertEmail: <AlertEmail>
         Mode: DRY_RUN
 Outputs:
-  LockStackName:
-    Description: Stack name to give to unlock.sh
-    Value: !Select [1, !Split ["/", !Ref AlbLock]]
+  UnlockFunctionName:
+    Description: Function to invoke to unlock the ALB
+    Value: !GetAtt AlbLock.Outputs.UnlockFunctionName
 ```
 
 Then deploy it, for example from GitLab CI with
@@ -133,22 +133,29 @@ aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out \
 
 ## Unlocking
 
-With AWS CLI v2 and jq, run `scripts/unlock.sh` (also attached to each
-[GitHub release](https://github.com/npellegrin/aws-alb-autolock/releases)) with the name of
-the stack:
+Since the ALB is closed to everyone, test the patch directly on the targets first. Then
+invoke the Unlock Lambda, whose name is in the alert email and in the `UnlockFunctionName`
+stack output.
 
-```bash
-bash scripts/unlock.sh rss-alb-lock
-```
+1. List the pending entries. This changes nothing:
 
-The script lists pending entries, asks for a reason and a confirmation, then reopens the
-ALB. Since the ALB is closed to everyone, test the patch directly on the targets first.
+   ```bash
+   aws lambda invoke --function-name <UnlockFunctionName> \
+     --cli-binary-format raw-in-base64-out --payload '{}' /dev/stdout
+   ```
 
-From the Lambda console (Unlock function, Test tab), send `{}` to list the entries, then:
+2. Once all of them are fixed, acknowledge their `id`s to reopen the ALB:
 
-```json
-{"acknowledge": ["id1", "id2"], "operator": "First Last", "reason": "patch applied"}
-```
+   ```bash
+   aws lambda invoke --function-name <UnlockFunctionName> \
+     --cli-binary-format raw-in-base64-out /dev/stdout --payload \
+     '{"acknowledge": ["id1", "id2"], "operator": "First Last", "reason": "patch applied"}'
+   ```
+
+The response must contain `"status": "UNLOCKED"`. `REFUSED` means that an entry is not
+acknowledged, or that `operator` or `reason` is missing.
+
+The same payloads work from the Test tab of the function in the Lambda console.
 
 `operator` is self-declared. For proof of identity, enable CloudTrail Lambda data events
 on this function.

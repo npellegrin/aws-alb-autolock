@@ -1,7 +1,7 @@
 # Releasing
 
 Pushing a `vX.Y.Z` tag runs the tests, publishes the application to the AWS Serverless
-Application Repository (SAR) and creates a GitHub release with `unlock.sh` attached.
+Application Repository (SAR) and creates a GitHub release.
 
 ```bash
 git tag v0.1.0

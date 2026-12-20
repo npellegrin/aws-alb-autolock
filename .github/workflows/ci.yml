@@ -25,4 +25,4 @@ jobs:
       - run: pip install -r tests/requirements.txt
       - run: pytest
       - run: sam validate --lint
-      - run: shellcheck scripts/*.sh tests/e2e/*.sh
+      - run: shellcheck tests/e2e/*.sh

@@ -56,11 +56,8 @@ Publish a CRITICAL entry. After 90 seconds, the routes must answer 503 and an em
 tests/e2e/feed.sh publish "CVE-2099-0004 - CRITICAL - ExampleServer"
 ```
 
-Unlock. The routes must answer 200 again and an email arrives:
-
-```bash
-bash scripts/unlock.sh rss-alb-lock-e2e
-```
+Unlock as described in the [main README](../../README.md#unlocking), with the function name
+given in the email. The routes must answer 200 again and an email arrives.
 
 `publish` generates a new identifier each time, so the test can be repeated.
 

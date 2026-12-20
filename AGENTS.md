@@ -18,6 +18,6 @@
 
 ## Project
 - `src/app.py`: both Lambda handlers; `template.yaml`: AWS SAM stack;
-  `scripts/unlock.sh`: operator CLI; `tests/`: pytest with moto.
+  `tests/`: pytest with moto.
 - The poll function must never be able to unlock: do not grant it `DeleteRule`.
 - Run `pytest` after changing `src/` or `tests/`.

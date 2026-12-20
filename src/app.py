@@ -308,8 +308,9 @@ def enforce_lock(state):
         notify("ALB LOCKED: new vulnerability published",
                f"The ALB now answers 503 to all requests:\n{ALB_ARN}\n\n"
                f"{describe(fresh)}\n\n"
-               "Once the patch is applied, a human must unlock it with\n"
-               f"scripts/unlock.sh (function {UNLOCK_FUNCTION}).")
+               "Once the patch is applied, a human must unlock it by invoking\n"
+               f"the function {UNLOCK_FUNCTION}:\n"
+               "https://github.com/npellegrin/aws-alb-autolock#unlocking")
         for entry in fresh:
             entry["notified"] = True
         save_state(state)
