@@ -33,7 +33,7 @@ flowchart LR
 
 ### From the AWS console
 
-Open the application in the [Serverless Application Repository](https://serverlessrepo.aws.amazon.com/applications/eu-west-3/<PUBLISHER_ACCOUNT_ID>/aws-alb-autolock),
+Open the application in the [Serverless Application Repository](https://serverlessrepo.aws.amazon.com/applications/eu-west-3/222873435107/aws-alb-autolock),
 select the region of the ALB, fill in the parameters and deploy. The console prefixes the
 stack name with `serverlessrepo-`.
 
@@ -49,7 +49,7 @@ Resources:
     Type: AWS::Serverless::Application
     Properties:
       Location:
-        ApplicationId: arn:aws:serverlessrepo:eu-west-3:<PUBLISHER_ACCOUNT_ID>:applications/aws-alb-autolock
+        ApplicationId: arn:aws:serverlessrepo:eu-west-3:222873435107:applications/aws-alb-autolock
         SemanticVersion: 0.1.0
       Parameters:
         AlbArn: <AlbArn>
