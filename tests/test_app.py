@@ -226,5 +226,15 @@ def test_parse_formats(env):
         env.parse_feed(b"<!DOCTYPE r [<!ENTITY a 'b'>]><rss/>")
 
 
-def test_lock_page_fits_alb_limit(env):
-    assert len(env.LOCK_PAGE) <= 1024
+def test_smoke_lock_page_fits_alb_limit():
+    size = (Path(__file__).parents[1] / "src" / "lock_page.html").stat().st_size
+    assert size <= 1024, f"lock_page.html is {size} bytes, the ALB limit is 1024"
+
+
+def test_lock_serves_the_html_file(env):
+    start(env)
+    env.set_feed(("2", "CVE-2"))
+    env.poll_handler({}, None)
+    response = env.custom_rules(env.listeners[1])[0]["Actions"][0]["FixedResponseConfig"]
+    page = Path(env.__file__).with_name("lock_page.html").read_text(encoding="utf-8")
+    assert response == {"StatusCode": "503", "ContentType": "text/html", "MessageBody": page}

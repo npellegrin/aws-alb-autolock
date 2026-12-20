@@ -16,6 +16,7 @@ import re
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
+from pathlib import Path
 
 import boto3
 
@@ -34,11 +35,11 @@ LOCK_TAG = {"Key": "rss-alb-lock", "Value": "locked"}
 MAX_FEED_BYTES = 10 * 1024 * 1024
 MAX_SEEN = 5000
 MAX_TAGGED_RESOURCES = 20  # describe_tags API limit per call
-LOCK_PAGE = (
-    "<!doctype html><html lang=en><meta charset=utf-8><title>Maintenance</title>"
-    "<h1>Service temporarily unavailable</h1>"
-    "<p>Security maintenance is in progress.</p></html>"
-)
+MAX_LOCK_PAGE_BYTES = 1024  # ALB fixed-response limit
+LOCK_PAGE = Path(__file__).with_name("lock_page.html").read_text(encoding="utf-8")
+if len(LOCK_PAGE.encode()) > MAX_LOCK_PAGE_BYTES:
+    # Fail at startup rather than when the lock is needed.
+    raise ValueError(f"lock_page.html exceeds the ALB limit of {MAX_LOCK_PAGE_BYTES} bytes")
 
 elbv2 = boto3.client("elbv2")
 sns = boto3.client("sns")

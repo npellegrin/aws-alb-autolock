@@ -19,6 +19,8 @@ flowchart LR
 
 - **Lock**: a priority 1 rule on every HTTP/HTTPS listener answers 503 to all requests.
   Existing rules are shifted by one when needed; their order is preserved.
+- **Lock page**: `src/lock_page.html` (open it in a browser to preview it). CSS and JS must
+  stay inline, and the whole file is limited to 1024 bytes by the ALB.
 - **First run**: entries already in the feed become the baseline and lock nothing.
 - **Separation of privileges**: the Poll Lambda cannot delete rules. Only the Unlock
   Lambda can, and only lock rules.
