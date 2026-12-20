@@ -30,10 +30,10 @@ later breaks the links and templates of existing users.
    `CreateOidcProvider=false` if the account already has the GitHub OIDC provider:
 
    ```bash
-   aws cloudformation deploy --region us-east-1 --stack-name aws-alb-autolock-publisher \
+   aws cloudformation deploy --region eu-west-3 --stack-name aws-alb-autolock-publisher \
      --template-file release/publisher.yaml --capabilities CAPABILITY_IAM \
      --parameter-overrides GitHubSubject=<subject>
-   aws cloudformation describe-stacks --region us-east-1 \
+   aws cloudformation describe-stacks --region eu-west-3 \
      --stack-name aws-alb-autolock-publisher --query "Stacks[0].Outputs" --output table
    ```
 
@@ -44,8 +44,8 @@ later breaks the links and templates of existing users.
    then make it public:
 
    ```bash
-   aws serverlessrepo put-application-policy --region us-east-1 \
-     --application-id arn:aws:serverlessrepo:us-east-1:<PUBLISHER_ACCOUNT_ID>:applications/aws-alb-autolock \
+   aws serverlessrepo put-application-policy --region eu-west-3 \
+     --application-id arn:aws:serverlessrepo:eu-west-3:<PUBLISHER_ACCOUNT_ID>:applications/aws-alb-autolock \
      --statements 'Principals=*,Actions=Deploy'
    ```
 
